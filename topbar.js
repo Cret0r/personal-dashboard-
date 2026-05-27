@@ -14,8 +14,8 @@
   // -------- Supabase config (same project as the rest of the dashboard) --------
   // For your audience's standalone, replace these with placeholders
   // and have them paste their own values, just like the other pages.
-  const TOPBAR_SUPABASE_URL = 'PASTE-YOUR-SUPABASE-PROJECT-URL-HERE';
-  const TOPBAR_SUPABASE_KEY = 'PASTE-YOUR-SUPABASE-PUBLISHABLE-KEY-HERE';
+  const TOPBAR_SUPABASE_URL = 'https://dqohptjwutswjbywutiv.supabase.co';
+  const TOPBAR_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxb2hwdGp3dXRzd2pieXd1dGl2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5MDkzODIsImV4cCI6MjA5NTQ4NTM4Mn0.DSF7Jc1Z9IiSwLliXEDBQoExWyEeCBnF1UaWRJJzZns';
 
   // -------- CSS --------
   const css = `
