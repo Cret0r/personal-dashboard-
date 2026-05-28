@@ -54,6 +54,49 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
 .rest-title{font-size:22px;font-weight:700;color:var(--tp);margin-bottom:8px}
 .rest-sub{font-size:14px;color:var(--ts);line-height:1.6}
 
+/* Switch Day button */
+.switch-day-btn{display:inline-flex;align-items:center;gap:6px;margin-top:18px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+  border-radius:10px;padding:9px 18px;color:var(--ts);font-size:13px;font-weight:600;
+  cursor:pointer;font-family:var(--font);transition:background .15s,border-color .15s}
+.switch-day-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+.switch-day-btn:active{transform:scale(.97)}
+.switch-day-btn.inline{margin-top:12px;padding:7px 14px;font-size:12px}
+/* Picker overlay */
+.picker-overlay{position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(6px);
+  display:flex;align-items:flex-end;justify-content:center;
+  padding-bottom:max(24px,env(safe-area-inset-bottom));
+  opacity:0;pointer-events:none;transition:opacity .2s}
+.picker-overlay.open{opacity:1;pointer-events:all}
+.picker-modal{background:#111113;border:1px solid rgba(255,255,255,.1);
+  border-radius:20px 20px 16px 16px;padding:20px 16px 8px;
+  width:100%;max-width:480px;transform:translateY(24px);
+  transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.picker-overlay.open .picker-modal{transform:translateY(0)}
+.picker-title{font-size:14px;font-weight:700;color:var(--tp);text-align:center;margin-bottom:4px}
+.picker-sub{font-size:11px;color:var(--tt);text-align:center;margin-bottom:16px}
+.picker-options{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.picker-opt{display:flex;align-items:center;gap:12px;padding:13px 14px;
+  border-radius:12px;border:1px solid rgba(255,255,255,.07);
+  background:rgba(255,255,255,.04);cursor:pointer;
+  font-family:var(--font);text-align:left;transition:background .12s,border-color .12s;
+  width:100%}
+.picker-opt:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+.picker-opt-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.picker-opt-name{font-size:14px;font-weight:700;color:var(--tp);flex:1}
+.picker-opt-muscles{font-size:11px;color:var(--tt)}
+.picker-opt.active-day{border-color:var(--accent);background:rgba(224,118,88,.08)}
+.picker-cancel{width:100%;padding:13px;background:none;border:none;
+  border-top:1px solid rgba(255,255,255,.06);color:var(--tt);font-size:14px;
+  font-weight:600;cursor:pointer;font-family:var(--font);
+  transition:color .15s;margin-top:4px}
+.picker-cancel:hover{color:var(--tp)}
+.override-badge{display:inline-flex;align-items:center;gap:4px;
+  background:rgba(242,192,99,.12);border:1px solid rgba(242,192,99,.25);
+  border-radius:6px;padding:2px 8px;font-size:10px;font-weight:700;
+  color:var(--warn);letter-spacing:.06em;margin-left:8px;vertical-align:middle}
+
 /* Exercise cards */
 .ex-card{background:var(--card);border:1px solid var(--border);border-radius:14px;
   padding:16px;margin-bottom:10px;transition:border-color .2s}
@@ -191,6 +234,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
 
   const SESSIONS_KEY = 'gym:sessions';
   const PRS_KEY      = 'gym:prs';
+  const OVERRIDE_KEY = 'gym:day-override';
 
   // ─── Helpers ─────────────────────────────────────────────────────────────
   function todayStr() {
@@ -206,8 +250,22 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
   function getPRs() { try { return JSON.parse(localStorage.getItem(PRS_KEY)) || {}; } catch { return {}; } }
   function savePRs(p) { localStorage.setItem(PRS_KEY, JSON.stringify(p)); }
 
+  function getOverride() {
+    try {
+      const o = JSON.parse(localStorage.getItem(OVERRIDE_KEY));
+      if (o && o.date === todayStr()) return o.dayId;
+    } catch {}
+    return null;
+  }
+  function setOverride(dayId) {
+    localStorage.setItem(OVERRIDE_KEY, JSON.stringify({ date: todayStr(), dayId }));
+  }
+  function clearOverride() {
+    localStorage.removeItem(OVERRIDE_KEY);
+  }
+
   function todayDayId() {
-    return DOW[new Date().getDay()];
+    return getOverride() || DOW[new Date().getDay()];
   }
 
   function getOrInitSession(dayId) {
@@ -296,7 +354,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
     d.innerHTML = `<div class="rest-emoji">💤</div>
       <div class="rest-title">Rest Day</div>
       <div class="rest-sub">Muscle grows during rest, not during the workout.<br>
-      Eat your protein, sleep 7–8 hours, come back stronger tomorrow.</div>`;
+      Eat your protein, sleep 7–8 hours, come back stronger tomorrow.</div>
+      <br>
+      <button class="switch-day-btn" onclick="window._showDayPicker()">⚡ Train anyway — Switch Day</button>`;
     root.appendChild(d);
   }
 
@@ -326,12 +386,13 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
           </div>
         </div>
         <div class="day-info">
-          <div class="day-tag" style="background:${day.bg};color:${day.color}">${day.name}</div>
+          <div class="day-tag" style="background:${day.bg};color:${day.color}">${day.name}${getOverride() ? ' <span class="override-badge">MANUAL</span>' : ''}</div>
           <div class="day-name">${day.muscles}</div>
           <div class="day-focus">${day.focus}</div>
           <div class="day-meta">${comp.done}/${comp.total} sets complete</div>
         </div>
-      </div>`;
+      </div>
+      <button class="switch-day-btn inline" onclick="window._showDayPicker()" style="width:100%">⚡ Switch Day</button>`;
     root.appendChild(card);
   }
 
@@ -455,6 +516,68 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
     }
     root.appendChild(card);
   }
+
+  // ─── Day picker ──────────────────────────────────────────────────────────
+  window._showDayPicker = function() {
+    const existing = document.getElementById('dayPickerOverlay');
+    if (existing) existing.remove();
+
+    const currentId = todayDayId();
+    const options = Object.entries(SPLIT).map(([id, day]) =>
+      `<button class="picker-opt${currentId === id ? ' active-day' : ''}"
+         onclick="window._confirmSwitchDay('${id}')">
+        <span class="picker-opt-dot" style="background:${day.color}"></span>
+        <span class="picker-opt-name">${day.name}</span>
+        <span class="picker-opt-muscles">${day.muscles}</span>
+      </button>`
+    ).join('');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'picker-overlay';
+    overlay.id = 'dayPickerOverlay';
+    overlay.innerHTML = `
+      <div class="picker-modal">
+        <div class="picker-title">Switch Workout Day</div>
+        <div class="picker-sub">Overrides auto-detect for today only — resets tomorrow</div>
+        <div class="picker-options">${options}</div>
+        <button class="picker-cancel" onclick="window._closePicker()">Cancel</button>
+      </div>`;
+    overlay.addEventListener('click', e => { if (e.target === overlay) window._closePicker(); });
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('open'));
+    document.body.classList.add('topbar-modal-open');
+  };
+
+  window._closePicker = function() {
+    const overlay = document.getElementById('dayPickerOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('open');
+    document.body.classList.remove('topbar-modal-open');
+    overlay.addEventListener('transitionend', () => overlay.remove(), { once: true });
+  };
+
+  window._confirmSwitchDay = function(dayId) {
+    const sessions = getSessions();
+    const t = todayStr();
+    const existing = sessions[t];
+    const hasDoneSets = existing && Object.values(existing.sets || {})
+      .some(sets => sets.some(s => s.done));
+
+    function doSwitch() {
+      setOverride(dayId);
+      // Re-initialize today's session for the new day
+      delete sessions[t];
+      saveSessions(sessions);
+      window._closePicker();
+      render();
+    }
+
+    if (hasDoneSets && existing.dayId !== dayId) {
+      const day = SPLIT[dayId];
+      if (!confirm(`Switch to ${day.name}? Progress logged today will be cleared.`)) return;
+    }
+    doSwitch();
+  };
 
   // ─── Actions ─────────────────────────────────────────────────────────────
   window._saveSet = function(exName, idx, field, value) {
