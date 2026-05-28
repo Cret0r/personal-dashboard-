@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>Nutrition</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sync.js" defer></script>
+<script src="topbar.js" defer></script>
+<style>
+:root {
+  --bg:#050506; --card:rgba(255,255,255,.04); --border:rgba(255,255,255,.06);
+  --tp:#FAFAFA; --ts:#B8B6B0; --tt:#76746E;
+  --accent:#E07658; --success:#6BE3A4; --warn:#F2C063; --danger:#FF6B6B;
+  --blue:#7DD3FC; --green:#86EFAC; --orange:#F2C063;
+  --font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ts);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;min-height:100%}
+body{padding:0 16px 100px;overflow-x:hidden;position:relative}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(circle at 82% 14%,rgba(224,118,88,.14),transparent 45%),
+             radial-gradient(circle at 18% 90%,rgba(180,180,200,.05),transparent 50%)}
+.page{max-width:600px;margin:0 auto}
+.page-title{font-size:26px;font-weight:700;letter-spacing:-.025em;padding:20px 0 16px;
+  background:linear-gradient(180deg,#fff 0%,#C7C4BC 120%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:18px;margin-bottom:12px}
+.eyebrow{font-size:9.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--tt);margin-bottom:12px}
+
+/* Rings row */
+.rings-row{display:flex;gap:12px;justify-content:space-around;align-items:center;flex-wrap:wrap}
+.ring-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;flex:1;min-width:140px}
+.ring-svg-wrap{position:relative;width:140px;height:140px}
+.ring-svg-wrap svg{display:block}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.ring-val{font-size:24px;font-weight:700;letter-spacing:-.04em;color:var(--tp);
+  font-variant-numeric:tabular-nums;line-height:1}
+.ring-label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--tt);margin-top:3px}
+.ring-target{font-size:10px;color:var(--tt);font-family:var(--mono)}
+.ring-meta{text-align:center}
+.ring-name{font-size:13px;font-weight:600;color:var(--tp);margin-bottom:2px}
+.ring-remain{font-size:11px;font-family:var(--mono);color:var(--tt)}
+.ring-remain.over{color:var(--danger)}
+
+/* Summary row */
+.summary-row{display:flex;gap:10px;margin-bottom:12px}
+.sum-card{flex:1;background:var(--card);border:1px solid var(--border);border-radius:14px;
+  padding:14px;text-align:center}
+.sum-val{font-size:22px;font-weight:700;letter-spacing:-.035em;color:var(--tp);
+  font-variant-numeric:tabular-nums;line-height:1;margin-bottom:4px}
+.sum-val.cal{color:var(--accent)}
+.sum-val.protein{color:var(--blue)}
+.sum-lbl{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--tt)}
+
+/* Macro bars */
+.macro-row{display:flex;flex-direction:column;gap:10px}
+.macro-item{}
+.macro-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.macro-name{font-size:12px;font-weight:600;color:var(--ts)}
+.macro-nums{font-size:11px;font-family:var(--mono);color:var(--tt)}
+.macro-track{height:7px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden}
+.macro-fill{height:100%;border-radius:99px;transition:width .5s cubic-bezier(.22,1,.36,1);max-width:100%}
+.macro-fill.protein{background:var(--blue)}
+.macro-fill.carbs{background:var(--green)}
+.macro-fill.fat{background:var(--orange)}
+
+/* Add meal form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.form-grid.top{grid-template-columns:1fr;margin-bottom:10px}
+.form-input{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);
+  border-radius:10px;padding:11px 13px;color:var(--tp);font-size:14px;font-weight:500;
+  font-family:var(--font);outline:none;transition:border-color .15s;width:100%}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--tt);font-size:13px}
+.form-label{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--tt);margin-bottom:5px;display:block}
+.form-field{display:flex;flex-direction:column}
+.add-btn{width:100%;background:linear-gradient(180deg,#E07658,#C85D3A);border:none;
+  border-radius:10px;color:#fff;font-size:14px;font-weight:700;padding:13px;
+  cursor:pointer;font-family:var(--font);transition:opacity .15s,transform .1s;margin-top:2px}
+.add-btn:active{transform:scale(.98);opacity:.85}
+
+/* Meal list */
+.meal-list{display:flex;flex-direction:column;gap:0}
+.meal-item{display:flex;align-items:center;justify-content:space-between;
+  padding:11px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.meal-item:last-child{border-bottom:none}
+.meal-name{font-size:14px;font-weight:500;color:var(--tp);flex:1;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px}
+.meal-macros{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.meal-cal{font-size:14px;font-weight:700;color:var(--tp);font-family:var(--mono)}
+.meal-protein{font-size:11px;color:var(--blue);font-family:var(--mono)}
+.meal-time{font-size:10px;color:var(--tt);font-family:var(--mono)}
+.meal-del{background:none;border:none;cursor:pointer;color:var(--tt);font-size:14px;
+  padding:0 2px;opacity:0;transition:opacity .15s;margin-left:8px;font-family:var(--font)}
+.meal-item:hover .meal-del{opacity:1}
+.meal-del:hover{color:var(--danger)}
+.empty{font-size:13px;color:var(--tt);text-align:center;padding:20px 0;font-style:italic}
+
+/* 7-day history */
+.hist-row{display:flex;align-items:center;justify-content:space-between;
+  padding:9px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.hist-row:last-child{border-bottom:none}
+.hist-date{font-size:12px;font-family:var(--mono);color:var(--ts);width:70px;flex-shrink:0}
+.hist-bar-wrap{flex:1;margin:0 12px}
+.hist-track{height:5px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden}
+.hist-fill{height:100%;border-radius:99px;background:var(--accent);
+  transition:width .4s ease;max-width:100%}
+.hist-nums{font-size:11px;font-family:var(--mono);color:var(--tt);white-space:nowrap;
+  text-align:right;flex-shrink:0}
+.hist-nums span{color:var(--blue)}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 class="page-title">Nutrition</h1>
+
+  <!-- Progress rings -->
+  <div class="card">
+    <div class="eyebrow">Today's Progress</div>
+    <div class="rings-row">
+      <div class="ring-wrap">
+        <div class="ring-svg-wrap">
+          <svg viewBox="0 0 140 140" width="140" height="140">
+            <circle cx="70" cy="70" r="58" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"/>
+            <circle cx="70" cy="70" r="58" fill="none" stroke="#E07658" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="364.42" stroke-dashoffset="364.42"
+              transform="rotate(-90 70 70)"
+              style="transition:stroke-dashoffset .6s cubic-bezier(.22,1,.36,1)"
+              id="calRing"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-val" id="calVal">0</div>
+            <div class="ring-label">cal</div>
+            <div class="ring-target">/ 1,850</div>
+          </div>
+        </div>
+        <div class="ring-meta">
+          <div class="ring-name">Calories</div>
+          <div class="ring-remain" id="calRemain">1,850 remaining</div>
+        </div>
+      </div>
+      <div class="ring-wrap">
+        <div class="ring-svg-wrap">
+          <svg viewBox="0 0 140 140" width="140" height="140">
+            <circle cx="70" cy="70" r="58" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"/>
+            <circle cx="70" cy="70" r="58" fill="none" stroke="#7DD3FC" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="364.42" stroke-dashoffset="364.42"
+              transform="rotate(-90 70 70)"
+              style="transition:stroke-dashoffset .6s cubic-bezier(.22,1,.36,1)"
+              id="proteinRing"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-val" id="proteinVal">0</div>
+            <div class="ring-label">g</div>
+            <div class="ring-target">/ 150g</div>
+          </div>
+        </div>
+        <div class="ring-meta">
+          <div class="ring-name">Protein</div>
+          <div class="ring-remain" id="proteinRemain">150g remaining</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary-row">
+    <div class="sum-card">
+      <div class="sum-val cal" id="sumCalLeft">1,850</div>
+      <div class="sum-lbl">Cals Left</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-val protein" id="sumProtLeft">150g</div>
+      <div class="sum-lbl">Protein Left</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-val" id="sumMeals">0</div>
+      <div class="sum-lbl">Meals Today</div>
+    </div>
+  </div>
+
+  <!-- Macro bars -->
+  <div class="card">
+    <div class="eyebrow">Macros</div>
+    <div class="macro-row">
+      <div class="macro-item">
+        <div class="macro-header">
+          <span class="macro-name">Protein</span>
+          <span class="macro-nums" id="mProtein">0 / 150g</span>
+        </div>
+        <div class="macro-track"><div class="macro-fill protein" id="mProteinBar" style="width:0%"></div></div>
+      </div>
+      <div class="macro-item">
+        <div class="macro-header">
+          <span class="macro-name">Carbs</span>
+          <span class="macro-nums" id="mCarbs">0 / 185g</span>
+        </div>
+        <div class="macro-track"><div class="macro-fill carbs" id="mCarbsBar" style="width:0%"></div></div>
+      </div>
+      <div class="macro-item">
+        <div class="macro-header">
+          <span class="macro-name">Fat</span>
+          <span class="macro-nums" id="mFat">0 / 55g</span>
+        </div>
+        <div class="macro-track"><div class="macro-fill fat" id="mFatBar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add meal -->
+  <div class="card">
+    <div class="eyebrow">Log a Meal</div>
+    <div class="form-grid top">
+      <div class="form-field">
+        <label class="form-label">Meal / Food name</label>
+        <input class="form-input" id="mName" type="text" placeholder="e.g. Chicken + rice, Protein shake…">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label class="form-label">Calories</label>
+        <input class="form-input" id="mCal" type="number" min="0" max="5000" placeholder="450">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Protein (g)</label>
+        <input class="form-input" id="mProt" type="number" min="0" max="500" placeholder="40">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Carbs (g) <span style="opacity:.5">optional</span></label>
+        <input class="form-input" id="mCarb" type="number" min="0" max="1000" placeholder="55">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Fat (g) <span style="opacity:.5">optional</span></label>
+        <input class="form-input" id="mFatI" type="number" min="0" max="500" placeholder="12">
+      </div>
+    </div>
+    <button class="add-btn" id="addMealBtn">+ Add Meal</button>
+  </div>
+
+  <!-- Today's meals -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <span class="eyebrow" style="margin:0">Today's Meals</span>
+      <button id="clearTodayBtn" style="background:none;border:none;cursor:pointer;
+        font-size:11px;color:var(--tt);font-family:var(--font)">Clear all</button>
+    </div>
+    <div id="mealList"></div>
+  </div>
+
+  <!-- 7-day history -->
+  <div class="card">
+    <div class="eyebrow">Last 7 Days</div>
+    <div id="histList"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const CAL_TARGET = 1850, PROT_TARGET = 150, CARB_TARGET = 185, FAT_TARGET = 55;
+  const CAL_C = 2 * Math.PI * 58; // ≈364.42
+
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function dateStr(d) {
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function fmtDate(s) {
+    const [y,m,d] = s.split('-');
+    const dt = new Date(+y,+m-1,+d);
+    const today = new Date(); today.setHours(0,0,0,0);
+    const ago = Math.round((today - dt) / 86400000);
+    if (ago === 0) return 'Today';
+    if (ago === 1) return 'Yesterday';
+    return dt.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+  }
+  function fmtTime(ts) {
+    return new Date(ts).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true});
+  }
+  function mealKey(d) { return 'nutrition:meals:' + d; }
+
+  function getMeals(d) {
+    try { return JSON.parse(localStorage.getItem(mealKey(d))) || []; } catch { return []; }
+  }
+  function saveMeals(d, meals) { localStorage.setItem(mealKey(d), JSON.stringify(meals)); }
+
+  function totals(meals) {
+    return meals.reduce((a, m) => ({
+      cal: a.cal + (m.cal || 0),
+      protein: a.protein + (m.protein || 0),
+      carbs: a.carbs + (m.carbs || 0),
+      fat: a.fat + (m.fat || 0),
+    }), { cal: 0, protein: 0, carbs: 0, fat: 0 });
+  }
+
+  function setRing(id, pct) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.strokeDashoffset = CAL_C * (1 - Math.min(1, Math.max(0, pct / 100)));
+  }
+
+  function render() {
+    const t = todayStr();
+    const meals = getMeals(t);
+    const tot = totals(meals);
+
+    // Rings
+    setRing('calRing', tot.cal / CAL_TARGET * 100);
+    setRing('proteinRing', tot.protein / PROT_TARGET * 100);
+
+    document.getElementById('calVal').textContent = tot.cal;
+    document.getElementById('proteinVal').textContent = tot.protein;
+
+    const calLeft = CAL_TARGET - tot.cal;
+    const protLeft = PROT_TARGET - tot.protein;
+    const calRemain = document.getElementById('calRemain');
+    const protRemain = document.getElementById('proteinRemain');
+    calRemain.textContent = calLeft > 0 ? calLeft + ' remaining' : Math.abs(calLeft) + ' over';
+    calRemain.className = 'ring-remain' + (calLeft < 0 ? ' over' : '');
+    protRemain.textContent = protLeft > 0 ? protLeft + 'g remaining' : Math.abs(protLeft) + 'g over';
+    protRemain.className = 'ring-remain' + (protLeft < 0 ? ' over' : '');
+
+    // Summary
+    document.getElementById('sumCalLeft').textContent = Math.max(0, calLeft).toLocaleString();
+    document.getElementById('sumProtLeft').textContent = Math.max(0, protLeft) + 'g';
+    document.getElementById('sumMeals').textContent = meals.length;
+
+    // Macro bars
+    document.getElementById('mProtein').textContent = tot.protein + ' / ' + PROT_TARGET + 'g';
+    document.getElementById('mCarbs').textContent = tot.carbs + ' / ' + CARB_TARGET + 'g';
+    document.getElementById('mFat').textContent = tot.fat + ' / ' + FAT_TARGET + 'g';
+    document.getElementById('mProteinBar').style.width = Math.min(100, tot.protein / PROT_TARGET * 100) + '%';
+    document.getElementById('mCarbsBar').style.width = Math.min(100, tot.carbs / CARB_TARGET * 100) + '%';
+    document.getElementById('mFatBar').style.width = Math.min(100, tot.fat / FAT_TARGET * 100) + '%';
+
+    // Meal list
+    const ml = document.getElementById('mealList');
+    if (!meals.length) {
+      ml.innerHTML = '<div class="empty">No meals logged yet — add your first one above.</div>';
+    } else {
+      ml.innerHTML = [...meals].reverse().map(m =>
+        `<div class="meal-item">
+          <span class="meal-name">${esc(m.name)}</span>
+          <div class="meal-macros">
+            ${m.time ? `<span class="meal-time">${fmtTime(m.time)}</span>` : ''}
+            <span class="meal-protein">${m.protein}g P</span>
+            <span class="meal-cal">${m.cal} cal</span>
+            <button class="meal-del" onclick="window._delMeal('${t}','${m.id}')">×</button>
+          </div>
+        </div>`
+      ).join('');
+    }
+
+    // 7-day history
+    const hl = document.getElementById('histList');
+    let histHtml = '';
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const ds = dateStr(d);
+      const dayMeals = getMeals(ds);
+      const dayTot = totals(dayMeals);
+      const calPct = Math.min(100, dayTot.cal / CAL_TARGET * 100);
+      histHtml += `<div class="hist-row">
+        <span class="hist-date">${fmtDate(ds)}</span>
+        <div class="hist-bar-wrap">
+          <div class="hist-track"><div class="hist-fill" style="width:${calPct}%"></div></div>
+        </div>
+        <span class="hist-nums">${dayTot.cal} cal · <span>${dayTot.protein}g P</span></span>
+      </div>`;
+    }
+    hl.innerHTML = histHtml;
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  window._delMeal = function(date, id) {
+    const meals = getMeals(date).filter(m => m.id !== id);
+    saveMeals(date, meals);
+    render();
+  };
+
+  document.getElementById('clearTodayBtn').addEventListener('click', () => {
+    if (!confirm('Clear all meals for today?')) return;
+    saveMeals(todayStr(), []);
+    render();
+  });
+
+  document.getElementById('addMealBtn').addEventListener('click', addMeal);
+  ['mName','mCal','mProt','mCarb','mFatI'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') addMeal(); });
+  });
+
+  function addMeal() {
+    const name = document.getElementById('mName').value.trim();
+    const cal = parseInt(document.getElementById('mCal').value) || 0;
+    const protein = parseInt(document.getElementById('mProt').value) || 0;
+    const carbs = parseInt(document.getElementById('mCarb').value) || 0;
+    const fat = parseInt(document.getElementById('mFatI').value) || 0;
+    if (!name || !cal) return;
+    const t = todayStr();
+    const meals = getMeals(t);
+    meals.push({ id: Date.now().toString(36), name, cal, protein, carbs, fat, time: Date.now() });
+    saveMeals(t, meals);
+    document.getElementById('mName').value = '';
+    document.getElementById('mCal').value = '';
+    document.getElementById('mProt').value = '';
+    document.getElementById('mCarb').value = '';
+    document.getElementById('mFatI').value = '';
+    document.getElementById('mName').focus();
+    render();
+  }
+
+  window.addEventListener('storage', render);
+
+  document.addEventListener('DOMContentLoaded', () => {
+    render();
+    if (typeof initCloudSync === 'function') {
+      initCloudSync({
+        appKey: 'nutrition',
+        syncedPrefixes: ['nutrition:meals:'],
+        onApplied: render
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>
